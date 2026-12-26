@@ -1,3 +1,4 @@
+# Графический интерфейс настройки ПИ-регуляторов отдельных колёс.
 import tkinter as tk
 from tkinter import ttk,messagebox
 from threading import Event,Thread
