@@ -1,3 +1,4 @@
+# Анализ телеметрии и подбор коэффициентов регулятора скорости.
 from robot import Robot, State
 from time import monotonic as now
 from statistics import mean
