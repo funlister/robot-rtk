@@ -1,0 +1,107 @@
+name: OmniTune builds
+
+on:
+  push:
+    tags:
+      - 'omnitune-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-tk xvfb xauth fonts-dejavu-core
+          python3 -m venv .venv
+          .venv/bin/python -m pip install pyserial==3.5 pyinstaller==6.22.3
+          .venv/bin/python -c "import tkinter; print(tkinter.TkVersion)"
+      - name: Tests without hardware
+        run: |
+          .venv/bin/python -B test_robot.py
+          .venv/bin/python -B test_tuning.py
+          .venv/bin/python -B test_omnitune_ui.py
+      - name: Build Linux x86_64 executable
+        run: |
+          test "$(uname -m)" = x86_64
+          .venv/bin/python -m PyInstaller --noconfirm --clean --onefile --name OmniTune OmniTune.py
+      - name: Smoke test packaged GUI without motors
+        run: timeout 60s xvfb-run -a -s '-screen 0 1280x900x24' ./dist/OmniTune --check
+      - name: Package Linux archive
+        run: |
+          chmod +x dist/OmniTune
+          tar -czf OmniTune-linux-x86_64.tar.gz -C dist OmniTune -C "$GITHUB_WORKSPACE" LINUX.md
+          tar -tzf OmniTune-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmniTune-linux-x86_64
+          path: OmniTune-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install dependencies
+        run: python -m pip install pyserial==3.5 pyinstaller==6.22.3
+      - name: Tests without hardware
+        run: |
+          python -B test_robot.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B test_tuning.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B test_omnitune_ui.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Windows executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name OmniTune OmniTune.py
+      - name: Smoke test packaged GUI without motors
+        run: |
+          $process = Start-Process -FilePath (Resolve-Path 'dist/OmniTune.exe').Path -ArgumentList '--check' -WindowStyle Hidden -PassThru
+          if (-not $process.WaitForExit(60000)) {
+            $process.Kill()
+            throw 'OmniTune GUI smoke test timed out'
+          }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmniTune-windows-x86_64
+          path: dist/OmniTune.exe
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/omnitune-v')
+    needs: [linux, windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: OmniTune-*
+          path: release
+          merge-multiple: true
+      - name: Create checksums
+        working-directory: release
+        run: sha256sum OmniTune.exe OmniTune-linux-x86_64.tar.gz > SHA256SUMS.txt
+      - name: Publish tagged GitHub release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes OmniTune.exe OmniTune-linux-x86_64.tar.gz SHA256SUMS.txt

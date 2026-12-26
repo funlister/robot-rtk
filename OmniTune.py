@@ -1,26 +1,40 @@
 # Графический интерфейс настройки ПИ-регуляторов отдельных колёс.
 import tkinter as tk
-from tkinter import ttk,messagebox
+from tkinter import ttk,messagebox,font
 from threading import Event,Thread
 from queue import Queue,Empty
 from control import run,comports
+from omnitune_ui import port_choices,ui_font
 import sys
 
 root=tk.Tk()
 root.title('OmniTune   •   ESP32')
-root.geometry('880x710')
-root.minsize(800,660)
+check_mode='--check' in sys.argv
+linux=sys.platform.startswith('linux')
+if linux:
+    width=min(1060,root.winfo_screenwidth()-32)
+    height=min(760,root.winfo_screenheight()-70)
+    root.geometry(f'{width}x{height}')
+    root.minsize(min(900,width),min(660,height))
+else:
+    root.geometry('880x710')
+    root.minsize(800,660)
 bg='#eff4f8'
 ink='#112d45'
 green='#00776a'
 root.configure(bg=bg)
-root.option_add('*Font','{Segoe UI} 10')
+family=ui_font(sys.platform,font.families(root),font.nametofont('TkDefaultFont').actual('family'))
+root.option_add('*Font',f'{{{family}}} 10')
+if linux:
+    style=ttk.Style(root)
+    style.configure('Treeview',font=(family,10),rowheight=25)
+    style.configure('Treeview.Heading',font=(family,10,'bold'))
 def bar(color=bg):
     f=tk.Frame(root,bg=color)
     f.pack(fill='x',padx=20,pady=5)
     return f
 def label(f,s,size=10,color=ink):
-    w=tk.Label(f,text=s,bg=f['bg'],fg=color,font=('Segoe UI',size,'bold'))
+    w=tk.Label(f,text=s,bg=f['bg'],fg=color,font=(family,size,'bold'))
     w.pack(side='left',padx=5)
     return w
 def button(f,s,cmd,color=ink):
@@ -34,11 +48,25 @@ f=bar()
 def combo(name,items,width,i):
     label(f,name)
     w=ttk.Combobox(f,values=items,width=width,state='readonly')
-    w.current(i)
+    if items:w.current(i)
     w.pack(side='left',padx=4)
     w.bind('<<ComboboxSelected>>',lambda e:clear())
     return w
-port=combo('USB',sorted({'COM3'}|{p.device for p in comports()},key=lambda p:p!='COM3'),8,0)
+def available_ports():
+    try:
+        return port_choices([] if check_mode else comports(),sys.platform)
+    except OSError:
+        return port_choices([],sys.platform)
+port=combo('USB',available_ports(),17 if linux else 8,0)
+def refresh_ports():
+    previous=port.get()
+    choices=available_ports()
+    port.configure(values=choices)
+    if previous in choices:port.set(previous)
+    else:
+        port.set(choices[0] if choices else '')
+        if previous!=port.get():clear()
+port.configure(postcommand=refresh_ports)
 wheel=combo('Колесо',['Переднее левое','Переднее правое','Заднее левое','Заднее правое'],19,3)
 rpm=combo('об/мин',list(range(20,81,5)),5,12)
 f=bar()
@@ -66,7 +94,10 @@ for key,title in zip('abcdefgh',['Пуск','Kp','Ki','Средняя','Мин.'
 table.pack(fill='x',padx=24,pady=6)
 table.tag_configure('best',background='#bdeee2')
 status=label(bar(),'',10)
-label(bar(),'Только на подставках. Пуски по 10 с до ошибки < 5% или СТОП. Держите выключатель питания под рукой.',9)
+warning=label(bar(),'Только на подставках. Пуски по 10 с до ошибки < 5% или СТОП. Держите выключатель питания под рукой.',9)
+if linux:
+    warning.configure(wraplength=max(600,width-50),justify='left')
+    status.configure(wraplength=max(600,width-50),justify='left')
 q=Queue()
 busy=closing=False
 choice=None
@@ -106,6 +137,9 @@ def lock(b):
 def start(action):
     global busy
     if busy:return
+    if not port.get():
+        status.config(text='USB-порт не найден. Подключите ESP32 и откройте список портов.',fg='#ba2839')
+        return
     if action in ('test','auto'):
         n='До ошибки < 5% или СТОП — повторные пуски' if action=='auto' else 'Один пуск'
         if not messagebox.askyesno('Проверка стенда',f'{wheel.get()} • {rpm.get()} об/мин. {n} по 10 с.\nРобот устойчив на подставках, колёса свободны, руки и провода убраны, питание можно быстро отключить?',default='no'):return
@@ -167,7 +201,9 @@ root.protocol('WM_DELETE_WINDOW',close)
 clear()
 lock(False)
 pump()
-if '--check' in sys.argv:
+if check_mode:
+    assert (not port.get() if linux else port.get()=='COM3')
+    assert family
     assert rpm.get()=='80' and wheel.current()==3
     assert table.heading('h')['text']=='Ошибка %'
     rpm.set('50')

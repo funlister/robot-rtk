@@ -1,6 +1,14 @@
 # Робот РТК на ESP32
 
 **Omni4 + OmniTune** — прошивка и инструменты для четырёхколёсного мобильного шасси.
+## Скачать OmniTune
+
+| Платформа | Файл |
+|---|---|
+| Windows x86_64 | [OmniTune.exe](https://github.com/funlister/robot-rtk/releases/latest/download/OmniTune.exe) |
+| Linux x86_64 | [OmniTune-linux-x86_64.tar.gz](https://github.com/funlister/robot-rtk/releases/latest/download/OmniTune-linux-x86_64.tar.gz) |
+
+Ссылки на готовые программы работают после публикации первого релиза. [Руководство для Linux](LINUX.md) — установка зависимостей, запуск из исходников и права доступа к USB-порту.
 
 | Компонент | Назначение |
 |---|---|
