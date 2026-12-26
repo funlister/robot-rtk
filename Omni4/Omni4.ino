@@ -1,3 +1,4 @@
+// Основная прошивка: обработка USB-команд, геймпада и обратной связи приводов.
 // ESP32-WROOM, два двухканальных ZK-BM1, USB-UART 115200.
 #include <Arduino.h>
 #include <esp_arduino_version.h>
