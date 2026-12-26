@@ -1,5 +1,6 @@
 
 #pragma once
+// Интерфейс приёмника PS2: обмен данными и чтение органов управления.
 constexpr int DAT_PIN=4,CMD_PIN=2,ATT_PIN=5,CLK_PIN=15;
 void padInit(){
   pinMode(DAT_PIN,INPUT_PULLUP);
