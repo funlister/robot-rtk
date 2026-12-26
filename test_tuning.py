@@ -1,3 +1,4 @@
+# Проверки алгоритма настройки ПИ-регулятора на имитации.
 import control as c
 from threading import Event
 
