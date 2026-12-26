@@ -1,3 +1,4 @@
+# Просмотр телеметрии по USB без разрешения движения.
 """Read Omni4 telemetry with motor power disconnected. Never sends ARM."""
 import sys
 from robot import Robot
