@@ -1,3 +1,4 @@
+# Клиент USB-протокола и расчёты команд для четырёх колёс.
 """USB-клиент для Omni4. Python 3.9+, pyserial 3.5."""
 import argparse
 from dataclasses import dataclass
